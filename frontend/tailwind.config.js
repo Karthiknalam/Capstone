@@ -4,6 +4,32 @@ export default {
   theme: {
     extend: {
       colors: {
+        background: '#0f172a',
+        card: '#1e293b',
+        primary: {
+          DEFAULT: '#6366f1',
+          hover: '#4f46e5',
+        },
+        secondary: {
+          DEFAULT: '#22c55e',
+          hover: '#16a34a',
+        },
+        text: {
+          DEFAULT: '#e2e8f0',
+          muted: '#94a3b8',
+        },
+        dark: {
+          900: '#000000',
+          800: '#0a0a0a',
+          700: '#121212',
+          600: '#1a1a1a',
+          500: '#222222',
+        },
+        accent: {
+          purple: '#6d28d9',
+          blue: '#2563eb',
+          neon: '#a855f7',
+        },
         'pastel-blue': {
           50: '#f0f9ff',
           100: '#e0f2fe',
@@ -37,13 +63,18 @@ export default {
       },
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
+        'fade-in-up': 'fadeInUp 0.6s ease-out',
         'slide-in': 'slideIn 0.6s ease-out',
         'bounce-gentle': 'bounceGentle 2s infinite',
         'pulse-glow': 'pulseGlow 2s ease-in-out infinite alternate',
       },
       keyframes: {
         fadeIn: {
-          '0%': { opacity: '0', transform: 'translateY(10px)' },
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        fadeInUp: {
+          '0%': { opacity: '0', transform: 'translateY(20px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         slideIn: {
@@ -56,7 +87,7 @@ export default {
         },
         pulseGlow: {
           '0%': { boxShadow: '0 0 20px rgba(168, 85, 247, 0.4)' },
-          '100%': { boxShadow: '0 0 30px rgba(168, 85, 247, 0.6)' },
+          '100%': { boxShadow: '0 0 30px rgba(168, 85, 247, 0.8)' },
         },
       },
     },

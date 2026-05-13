@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Video as LucideIcon } from 'lucide-react';
 
 export default function Button({
   children,
@@ -13,31 +12,33 @@ export default function Button({
   disabled = false,
 }) {
   const baseClasses =
-    'rounded-lg px-4 py-2 font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2';
+    'rounded-2xl px-4 py-2 font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background flex items-center justify-center';
 
   const variants = {
     primary:
-      'bg-gradient-to-r from-pastel-lavender-500 to-pastel-blue-500 text-white hover:from-pastel-lavender-600 hover:to-pastel-blue-600 focus:ring-pastel-lavender-500 shadow-lg hover:shadow-xl',
+      'bg-gradient-to-r from-primary to-primary-hover text-white hover:shadow-[0_0_15px_rgba(99,102,241,0.5)] focus:ring-primary shadow-lg',
     secondary:
-      'bg-gradient-to-r from-pastel-mint-400 to-pastel-mint-500 text-white hover:from-pastel-mint-500 hover:to-pastel-mint-600 focus:ring-pastel-mint-400 shadow-lg hover:shadow-xl',
+      'bg-gradient-to-r from-secondary to-secondary-hover text-white hover:shadow-[0_0_15px_rgba(34,197,94,0.5)] focus:ring-secondary shadow-lg',
     outline:
-      'border-2 border-pastel-lavender-300 text-pastel-lavender-600 hover:bg-pastel-lavender-50 focus:ring-pastel-lavender-500',
+      'border-2 border-primary text-primary hover:bg-primary/10 focus:ring-primary',
     ghost:
-      'text-gray-600 hover:text-pastel-lavender-600 hover:bg-pastel-lavender-50 focus:ring-pastel-lavender-500',
+      'text-text-muted hover:text-white hover:bg-card focus:ring-card',
+    danger:
+      'bg-gradient-to-r from-red-500 to-red-600 text-white hover:shadow-[0_0_15px_rgba(239,68,68,0.5)] focus:ring-red-500 shadow-lg',
   };
 
   const sizes = {
-    sm: 'text-sm space-x-1',
-    md: 'text-sm space-x-2',
-    lg: 'text-base space-x-2',
+    sm: 'text-sm space-x-1 py-1.5 px-3',
+    md: 'text-sm space-x-2 py-2 px-4',
+    lg: 'text-base space-x-2 py-3 px-6',
   };
 
   const disabledClasses = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer';
 
   return (
     <motion.button
-      whileHover={!disabled ? { scale: 1.02 } : {}}
-      whileTap={!disabled ? { scale: 0.98 } : {}}
+      whileHover={!disabled ? { scale: 1.05 } : {}}
+      whileTap={!disabled ? { scale: 0.95 } : {}}
       className={`${baseClasses} ${variants[variant]} ${sizes[size]} ${disabledClasses} ${className}`}
       onClick={onClick}
       type={type}

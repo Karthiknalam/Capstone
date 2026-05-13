@@ -27,18 +27,18 @@ const LandNav = ({ isLoggedIn }) => {
   };
 
   return (
-    <nav className="bg-white/80 backdrop-blur-md border-b border-pastel-blue-200/50 sticky top-0 z-50">
+    <nav className="bg-background/80 backdrop-blur-md border-b border-card sticky top-0 z-50 shadow-lg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <Link to="/" className="flex items-center space-x-2 group">
             <motion.div
-              whileHover={{ rotate: 360 }}
+              whileHover={{ rotate: 360, scale: 1.1 }}
               transition={{ duration: 0.5 }}
-              className="p-2 bg-gradient-to-r from-pastel-lavender-400 to-pastel-blue-400 rounded-xl"
+              className="p-2 bg-gradient-to-r from-primary to-secondary rounded-xl shadow-lg"
             >
               <Brain className="h-6 w-6 text-white" />
             </motion.div>
-            <span className="text-xl font-semibold bg-gradient-to-r from-pastel-lavender-600 to-pastel-blue-600 bg-clip-text text-transparent">
+            <span className="text-xl font-semibold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
               MindEase
             </span>
           </Link>
@@ -52,8 +52,8 @@ const LandNav = ({ isLoggedIn }) => {
                   onClick={() => handleNavClick(item.path)}
                   className={`flex items-center space-x-2 px-4 py-2 rounded-xl transition-all duration-200 ${
                     isActive
-                      ? 'bg-gradient-to-r from-pastel-lavender-100 to-pastel-blue-100 text-pastel-lavender-600 shadow-sm'
-                      : 'text-gray-600 hover:text-pastel-lavender-600 hover:bg-gray-50'
+                      ? 'bg-primary/20 text-primary shadow-sm'
+                      : 'text-text-muted hover:text-white hover:bg-card'
                   }`}
                 >
                   <Icon className="h-4 w-4" />

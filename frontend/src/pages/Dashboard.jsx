@@ -1,5 +1,8 @@
 import { motion } from "framer-motion";
 import { Line, Bar } from "react-chartjs-2";
+import SettingsModal from "../components/SettingsModal";
+import BreatheModal from "../components/BreatheModal";
+import RiskScoreCard from "../components/RiskScoreCard";
 
 import {
   Chart as ChartJS,
@@ -19,21 +22,22 @@ import {
   Activity,
   MessageCircle,
   BookOpen,
+  Settings,
+  Flame,
   Sparkles,
-  Settings
+  Zap,
+  Wind,
+  Headphones,
+  PenTool,
+  Camera
 } from "lucide-react";
 
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-import { getMoodHistory, getMoodStats } from "../api/moodApi";
 import { getActivityStats } from "../api/activityApi";
 
-import { db } from "../firebase";
-import { collection, addDoc, Timestamp } from "firebase/firestore";
-
-// Register ChartJS elements
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -50,42 +54,46 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  // EMOJI FALLBACK
-  const getEmoji = (mood) => {
-    if (mood >= 4) return "😁";
-    if (mood >= 3) return "🙂";
-    if (mood >= 2) return "😐";
-    if (mood >= 1) return "☹️";
+  const getEmoji = (m) => {
+    if (m >= 4.5) return "😄";
+    if (m >= 3.5) return "😊";
+    if (m >= 2.5) return "😐";
+    if (m >= 1.5) return "☹️";
     return "😢";
   };
 
-  // POPUPS
+  const quotesList = [
+    { text: "Your mind is a garden. Your thoughts are the seeds. You can grow flowers, or you can grow weeds.", author: "Daily Motivation" },
+    { text: "Happiness can be found, even in the darkest of times, if one only remembers to turn on the light.", author: "Albus Dumbledore" },
+    { text: "You don't have to control your thoughts. You just have to stop letting them control you.", author: "Dan Millman" },
+    { text: "What mental health needs is more sunlight, more candor, and more unashamed conversation.", author: "Glenn Close" },
+    { text: "There is hope, even when your brain tells you there isn't.", author: "John Green" },
+    { text: "The bravest thing I ever did was continuing my life when I wanted to die.", author: "Juliette Lewis" },
+    { text: "Self-care is how you take your power back.", author: "Lalah Delia" },
+    { text: "It is okay to have a bad day. It's perfectly normal. It's okay to not be okay.", author: "MindEase" }
+  ];
+
   const [showSettings, setShowSettings] = useState(false);
-
-  const [showReportModal, setShowReportModal] = useState(false);
-  const [reportName, setReportName] = useState("");
-  const [reportEmail, setReportEmail] = useState("");
-  const [reportType, setReportType] = useState("");
-  const [reportMsg, setReportMsg] = useState("");
-  const [reportError, setReportError] = useState("");
-
-  const [showContactModal, setShowContactModal] = useState(false);
-  const [contactName, setContactName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [contactMsg, setContactMsg] = useState("");
-  const [contactError, setContactError] = useState("");
-
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-
-  // API States
+  const [showBreatheModal, setShowBreatheModal] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [moodHistory, setMoodHistory] = useState([]);
+  const [dailyQuote, setDailyQuote] = useState(quotesList[0]);
+  const [assessment, setAssessment] = useState(null);
+  const [assessmentLoading, setAssessmentLoading] = useState(true);
+
+  useEffect(() => {
+    setDailyQuote(quotesList[Math.floor(Math.random() * quotesList.length)]);
+  }, []);
+
   const [stats, setStats] = useState({
     avgMood: 0,
     daysTracked: 0,
-    emoji: "😐",
     moodName: "Neutral",
-    quote: "Every day is a fresh start!"
+    emoji: "😐",
+    quote: "Every day is a fresh start!",
+    streak: 0,
+    insight: "Keep tracking to unlock personalized insights! 🌟",
+    prediction: { mood: "😊 Good", confidence: 75, suggestion: "Try a short meditation today." }
   });
 
   const [activityStats, setActivityStats] = useState({
@@ -96,523 +104,364 @@ export default function Dashboard() {
     exercises: 0
   });
 
-  const [loading, setLoading] = useState(true);
+  const loadLocalMoodData = () => {
+    const stored = JSON.parse(localStorage.getItem("moodData")) || [];
+    const userData = stored.filter((e) => e.email === user?.email);
+
+    setMoodHistory(userData);
+    calculateStats(userData);
+  };
+
+  const calculateStreak = (data) => {
+    if (data.length === 0) return 0;
+    
+    const sorted = [...data].sort((a,b) => new Date(b.date) - new Date(a.date));
+    let streak = 0;
+    
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const firstDate = new Date(sorted[0].date);
+    firstDate.setHours(0,0,0,0);
+    
+    const diffDaysFirst = Math.ceil(Math.abs(today - firstDate) / (1000 * 60 * 60 * 24));
+    
+    if (diffDaysFirst > 1) return 0; 
+    
+    streak = 1;
+    for(let i = 1; i < sorted.length; i++) {
+        const d1 = new Date(sorted[i-1].date);
+        const d2 = new Date(sorted[i].date);
+        d1.setHours(0,0,0,0);
+        d2.setHours(0,0,0,0);
+        const diff = Math.round(Math.abs((d1 - d2) / (1000 * 60 * 60 * 24)));
+        if(diff === 1) {
+            streak++;
+        } else if (diff === 0) {
+            continue;
+        } else {
+            break;
+        }
+    }
+    return streak;
+  };
+
+  const calculateStats = (data) => {
+    if (data.length === 0) {
+      setStats(prev => ({ ...prev, avgMood: "N/A" }));
+      return;
+    }
+
+    const avg = (data.reduce((s, e) => s + e.mood, 0) / data.length);
+    const freq = {};
+    data.forEach((e) => { freq[e.mood] = (freq[e.mood] || 0) + 1; });
+    const top = Object.keys(freq).reduce((a, b) => (freq[a] > freq[b] ? a : b));
+
+    const moodNames = { 1: "Very Sad", 2: "Sad", 3: "Okay", 4: "Good", 5: "Great" };
+    
+    // Insight Logic
+    let insightText = "Your mood has been balanced recently. Keep it up! ⚖️";
+    if (avg >= 4) insightText = "You've been feeling great lately! Try to maintain this momentum. 🌟";
+    else if (avg <= 2.5) insightText = "It looks like a tough week. Remember, it's okay to take a break. ❤️";
+    else if (data.length > 3 && data[data.length-1].mood > data[data.length-2].mood) {
+        insightText = "Your mood improved since your last check-in! 📈";
+    }
+
+    // Prediction Logic (Heuristic based on avg)
+    let predMood = "😊 Good";
+    let predConf = 75;
+    let predSugg = "A short walk could boost your energy further.";
+    
+    if (avg < 3) {
+       predMood = "😐 Okay";
+       predConf = 60;
+       predSugg = "Try listening to some relaxing music from resources.";
+    } else if (avg >= 4.5) {
+       predMood = "😄 Great";
+       predConf = 85;
+       predSugg = "Capitalize on your energy, tackle a new goal!";
+    }
+
+    setStats({
+      avgMood: avg.toFixed(1),
+      daysTracked: data.length,
+      moodName: moodNames[top],
+      emoji: getEmoji(avg),
+      quote: "Keep going, you're doing great!",
+      streak: calculateStreak(data),
+      insight: insightText,
+      prediction: { mood: predMood, confidence: predConf, suggestion: predSugg }
+    });
+  };
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    if (!user?.email) return;
 
-  // Fetch data
-  const fetchDashboardData = async () => {
-    try {
-      setLoading(true);
+    loadLocalMoodData();
 
-      const [historyRes, statsRes, activityRes] = await Promise.all([
-        getMoodHistory(30),
-        getMoodStats(),
-        getActivityStats(7)
-      ]);
+    // Fetch mood from MongoDB API
+    fetch(`http://localhost:5000/api/mood/history?email=${encodeURIComponent(user.email)}&days=7`, { credentials: 'include' })
+      .then(r => r.json())
+      .then(data => { if (data.success) { setMoodHistory(data.moodEntries); calculateStats(data.moodEntries); } })
+      .catch(() => {});
 
-      if (historyRes.data.success) {
-        setMoodHistory(historyRes.data.moodEntries);
-      }
+    // Fetch latest clinical assessment
+    fetch(`http://localhost:5000/api/assessment/latest?email=${encodeURIComponent(user.email)}`, { credentials: 'include' })
+      .then(r => r.json())
+      .then(data => { if (data.success) setAssessment(data.assessment); })
+      .catch(() => {})
+      .finally(() => setAssessmentLoading(false));
 
-      if (statsRes.data.success) {
-        const s = statsRes.data.stats;
-
-        setStats({
-          ...s,
-          emoji: s.emoji || getEmoji(s.avgMood),
-          moodName: s.moodName || "Your Current Mood",
-          quote: s.quote || "Keep moving forward!"
-        });
-      }
-
-      if (activityRes.data.success) {
-        setActivityStats(activityRes.data.activities);
-      }
-    } catch (err) {
-      console.error("Dashboard error:", err);
-    } finally {
+    (async () => {
+      try {
+        const a = await getActivityStats(7, user?.email);
+        if (a?.data?.success && a?.data?.activities) setActivityStats(a.data.activities);
+      } catch (err) { console.log('Activity stats error', err); }
       setLoading(false);
-    }
-  };
+    })();
+  }, [user]);
 
-  // Weekly Aggregation
   const getWeeklyTrendData = () => {
-    const weeks = [];
-    for (let i = 3; i >= 0; i--) {
-      const weekStart = new Date();
-      weekStart.setDate(weekStart.getDate() - i * 7);
-
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekEnd.getDate() + 6);
-
-      const weekMoods = moodHistory
-        .filter((e) => {
-          const d = new Date(e.date);
-          return d >= weekStart && d <= weekEnd;
-        })
-        .map((e) => e.mood);
-
-      const avg =
-        weekMoods.length > 0
-          ? (weekMoods.reduce((a, b) => a + b, 0) / weekMoods.length).toFixed(1)
-          : null;
-
-      weeks.push({
-        label: `Week ${4 - i}`,
-        data: avg ? parseFloat(avg) : null
-      });
+    const last7 = [];
+    const labels = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      last7.push(d.toISOString().split("T")[0]);
+      labels.push(d.toLocaleDateString("en-US", { weekday: "short" }));
     }
-    return weeks;
-  };
 
-  const weeklyTrend = getWeeklyTrendData();
+    const moodValues = last7.map((date) => {
+      const entry = moodHistory.find((e) => e.date === date);
+      return entry ? entry.mood : null;
+    });
 
-  const moodTrendData = {
-    labels: weeklyTrend.map((w) => w.label),
-    datasets: [
-      {
-        label: "Average Mood",
-        data: weeklyTrend.map((w) => w.data),
-        borderColor: "rgb(147, 51, 234)",
-        backgroundColor: "rgba(147, 51, 234, 0.1)",
-        fill: true,
-        tension: 0.4,
-        pointRadius: 5,
-        pointBackgroundColor: "rgb(147, 51, 234)",
-        spanGaps: true
-      }
-    ]
+    return {
+      labels,
+      datasets: [
+        {
+          label: "Mood Level",
+          data: moodValues,
+          borderColor: "#6366f1",
+          backgroundColor: "rgba(99, 102, 241, 0.2)",
+          fill: true,
+          tension: 0.4,
+          pointRadius: 5,
+          pointBackgroundColor: "#6366f1",
+        }
+      ]
+    };
   };
 
   const activityData = {
-    labels: ["Chatbot", "Mood Tracking", "Resources", "Meditation", "Exercises"],
+    labels: ["Chat", "Mood", "Resources", "Meditate", "Exercises"],
     datasets: [
       {
         label: "Weekly Activity",
         data: [
-          activityStats.chatbot,
-          activityStats.mood_tracking,
-          activityStats.resources,
-          activityStats.meditation,
-          activityStats.exercises
+          activityStats?.chatbot || 0,
+          activityStats?.mood_tracking || 0,
+          activityStats?.resources || 0,
+          activityStats?.meditation || 0,
+          activityStats?.exercises || 0
         ],
         backgroundColor: [
-          "rgba(147, 51, 234, 0.8)",
-          "rgba(59, 130, 246, 0.8)",
+          "rgba(99, 102, 241, 0.8)",
           "rgba(34, 197, 94, 0.8)",
           "rgba(168, 85, 247, 0.8)",
+          "rgba(56, 189, 248, 0.8)",
           "rgba(236, 72, 153, 0.8)"
         ],
-        borderRadius: 14,
-        borderWidth: 0
+        borderRadius: 8,
+        barPercentage: 0.6,
       }
     ]
   };
 
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false
+  const chartOptions = { 
+    responsive: true, 
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8' } } },
+    scales: { 
+      x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155', display: false } }, 
+      y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } } 
+    } 
   };
-
-  const validEmail = (email) => /\S+@\S+\.\S+/.test(email);
-
-  // REPORT SUBMIT — FULLY FIXED
-  const handleReportSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!reportName || !reportEmail || !reportMsg || !reportType) {
-      setReportError("Please fill all fields.");
-      return;
-    }
-
-    if (!validEmail(reportEmail)) {
-      setReportError("Invalid email.");
-      return;
-    }
-
-    try {
-      await addDoc(collection(db, "reports"), {
-        name: reportName,
-        email: reportEmail,
-        issueType: reportType,
-        message: reportMsg,
-        createdAt: Timestamp.now()
-      });
-
-      // RESET
-      setReportName("");
-      setReportEmail("");
-      setReportType("");
-      setReportMsg("");
-      setReportError("");
-
-      // CLOSE MODAL
-      setShowReportModal(false);
-
-      // SUCCESS POPUP
-      setSuccessMessage("Your issue has been reported!");
-      setShowSuccess(true);
-
-      setTimeout(() => setShowSuccess(false), 3000);
-
-    } catch (err) {
-      setReportError("Something went wrong.");
-    }
-  };
-
-  // CONTACT SUBMIT — FIXED
-  const handleContactSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!contactName || !contactEmail || !contactMsg) {
-      setContactError("Please fill all fields.");
-      return;
-    }
-
-    if (!validEmail(contactEmail)) {
-      setContactError("Invalid email.");
-      return;
-    }
-
-    try {
-      await addDoc(collection(db, "contactMessages"), {
-        name: contactName,
-        email: contactEmail,
-        message: contactMsg,
-        createdAt: Timestamp.now()
-      });
-
-      // RESET
-      setContactName("");
-      setContactEmail("");
-      setContactMsg("");
-      setContactError("");
-
-      setShowContactModal(false);
-      setSuccessMessage("Your message has been sent!");
-      setShowSuccess(true);
-
-      setTimeout(() => setShowSuccess(false), 3000);
-
-    } catch (err) {
-      setContactError("Something went wrong.");
-    }
-  };
-
-  const quickActions = [
-    { icon: MessageCircle, label: "Chat Now", color: "from-purple-500 to-blue-500", path: "/chatbot" },
-    { icon: Activity, label: "Track Mood", color: "from-blue-500 to-green-500", path: "/mood-tracker" },
-    { icon: BookOpen, label: "Resources", color: "from-green-500 to-teal-500", path: "/resources" }
-  ];
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-[#eef2ff] via-[#e0f7fa] to-[#fce7f3] p-6">
-
-      {/* BACKGROUND DECOR */}
-      <div className="absolute inset-0 pointer-events-none opacity-40">
-        <div className="text-4xl animate-float-slow absolute top-10 left-10">🌸</div>
-        <div className="text-4xl animate-float absolute top-40 right-20">🌿</div>
-        <div className="text-4xl animate-float-slow absolute bottom-20 left-1/4">🌟</div>
-        <div className="text-4xl animate-float absolute bottom-32 right-1/4">💮</div>
-      </div>
-
-      {/* MAIN */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-7xl mx-auto relative">
-
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-10">
-          <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 text-transparent bg-clip-text">
+    <div className="min-h-screen bg-background text-text p-6 md:p-8 flex flex-col items-center">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900/50 via-background to-background pointer-events-none -z-10" />
+      
+      <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
+      <BreatheModal isOpen={showBreatheModal} onClose={() => setShowBreatheModal(false)} />
+      
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-7xl mx-auto relative z-10"
+      >
+        {/* Header Section */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary text-transparent bg-clip-text">
               Welcome Back{user?.name ? `, ${user.name}` : ""}!
             </h1>
-            <p className="text-gray-700 mt-1">Here's your wellness summary</p>
-          </div>
-
-          <motion.button
-            whileHover={{ scale: 1.1, rotate: 90 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setShowSettings(true)}
-            className="p-4 bg-white/40 backdrop-blur-lg rounded-3xl border shadow-xl"
-          >
-            <Settings className="w-7 h-7 text-gray-700" />
-          </motion.button>
-        </div>
-
-        {/* STATS CARDS */}
-        <div className="grid md:grid-cols-3 gap-6 mb-12">
-
-          {/* Average Mood */}
-          <motion.div className="bg-blue-50 p-6 rounded-3xl shadow border">
-            <div className="text-4xl font-bold text-blue-600 mb-1">
-              {stats.avgMood ?? "N/A"}
-            </div>
-            <p className="text-gray-600 font-semibold">Average Mood</p>
-            <p className="text-sm text-gray-500">Last 30 days</p>
+            <p className="text-text-muted mt-2 font-medium tracking-wide">Here’s your wellness summary</p>
           </motion.div>
 
-          {/* Days Tracked */}
-          <motion.div className="bg-green-50 p-6 rounded-3xl shadow border">
-            <div className="text-4xl font-bold text-green-600 mb-1">
-              {stats.daysTracked}
-            </div>
-            <p className="text-gray-600 font-semibold">Days Tracked</p>
-            <p className="text-sm text-gray-500">Keep it up 🎯</p>
-          </motion.div>
-
-          {/* Current Mood */}
-          <motion.div className="bg-purple-50 p-6 rounded-3xl shadow border">
-            <div className="text-5xl mb-2">{stats.emoji || "😐"}</div>
-            <p className="text-gray-600 font-semibold">{stats.moodName}</p>
-            <p className="text-sm italic text-gray-500">{stats.quote}</p>
-          </motion.div>
-        </div>
-
-        {/* QUICK ACTIONS */}
-        <div className="grid lg:grid-cols-3 gap-6 mb-12">
-          {quickActions.map((action, i) => (
-            <motion.button
-              key={action.label}
-              whileHover={{ scale: 1.05 }}
-              onClick={() => navigate(action.path)}
-              className={`bg-gradient-to-r ${action.color} p-7 rounded-3xl text-white shadow-xl`}
+          <div className="flex items-center gap-4">
+            <motion.div 
+              initial={{ scale: 0.8, opacity: 0 }} 
+              animate={{ scale: 1, opacity: 1 }} 
+              transition={{ delay: 0.3 }}
+              className="px-5 py-2.5 bg-gradient-to-r from-orange-500/10 to-red-500/10 border border-orange-500/20 rounded-2xl flex items-center gap-2"
             >
-              <action.icon className="w-10 h-10 mb-2" />
-              <h3 className="text-xl font-bold">{action.label}</h3>
+              <Flame className="w-5 h-5 text-orange-500" />
+              <span className="text-orange-400 font-bold">{stats.streak} Day Streak!</span>
+            </motion.div>
+
+            <motion.button
+              whileHover={{ scale: 1.1, rotate: 90 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowSettings(true)}
+              className="p-3 bg-card border border-slate-700/50 backdrop-blur-lg rounded-2xl shadow-lg hover:shadow-[0_0_15px_rgba(99,102,241,0.3)] hover:border-primary/50 transition-all"
+            >
+              <Settings className="w-6 h-6 text-text-muted" />
             </motion.button>
-          ))}
+          </div>
         </div>
 
-        {/* CHARTS */}
-        <div className="grid lg:grid-cols-2 gap-8 mb-12">
+        {/* Dynamic Insight Bar */}
+        <motion.div 
+           initial={{ opacity: 0, y: -10 }}
+           animate={{ opacity: 1, y: 0 }}
+           transition={{ delay: 0.35 }}
+           className="w-full bg-gradient-to-r from-primary/20 to-secondary/20 border border-primary/30 p-5 rounded-3xl mb-10 flex items-center gap-4 shadow-lg"
+        >
+           <div className="p-3 bg-card/80 rounded-full">
+             <Sparkles className="w-6 h-6 text-yellow-400" />
+           </div>
+           <div>
+             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Today's Insight</h3>
+             <p className="text-lg font-semibold text-white">{stats.insight}</p>
+           </div>
+        </motion.div>
 
-          <motion.div className="bg-white/40 p-6 rounded-3xl shadow-xl">
-            <h2 className="text-2xl font-bold flex items-center gap-2 mb-4">
-              <TrendingUp className="text-purple-500" /> Monthly Mood Trend
+        {/* Quote of the Day */}
+        <motion.div 
+           initial={{ opacity: 0, scale: 0.95 }}
+           animate={{ opacity: 1, scale: 1 }}
+           transition={{ delay: 0.38 }}
+           className="w-full bg-slate-900/80 backdrop-blur-md border border-slate-700/50 p-6 sm:p-8 rounded-3xl mb-10 text-center shadow-2xl relative overflow-hidden group"
+        >
+           <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/20 rounded-full blur-[40px] group-hover:bg-primary/30 transition-colors"></div>
+           <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-secondary/20 rounded-full blur-[40px] group-hover:bg-secondary/30 transition-colors"></div>
+           
+           <BookOpen className="w-8 h-8 text-primary mx-auto mb-4 opacity-80 group-hover:rotate-12 transition-transform duration-500" />
+           <p className="text-xl sm:text-2xl font-serif italic text-slate-200 mb-3 drop-shadow-md pb-2 tracking-wide leading-relaxed">"{dailyQuote.text}"</p>
+           <p className="text-xs sm:text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary uppercase tracking-[0.2em] drop-shadow-sm">— {dailyQuote.author}</p>
+        </motion.div>
+
+        {/* Quick Wellness Actions */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10"
+        >
+          <motion.button 
+             whileHover={{ scale: 1.02, y: -3 }}
+             whileTap={{ scale: 0.98 }}
+             onClick={() => setShowBreatheModal(true)}
+             className="bg-card/80 border border-emerald-500/30 hover:bg-emerald-500/10 p-4 rounded-2xl flex items-center justify-center gap-3 transition-colors shadow-lg shadow-emerald-500/5 group"
+          >
+             <Wind className="w-6 h-6 text-emerald-400 group-hover:scale-110 transition-transform" />
+             <span className="font-bold tracking-wide text-emerald-100">Breathe</span>
+          </motion.button>
+
+          <motion.button 
+             whileHover={{ scale: 1.02, y: -3 }}
+             whileTap={{ scale: 0.98 }}
+             onClick={() => navigate('/resources')}
+             className="bg-card/80 border border-blue-500/30 hover:bg-blue-500/10 p-4 rounded-2xl flex items-center justify-center gap-3 transition-colors shadow-lg shadow-blue-500/5 group"
+          >
+             <Headphones className="w-6 h-6 text-blue-400 group-hover:scale-110 transition-transform" />
+             <span className="font-bold tracking-wide text-blue-100">Relax</span>
+          </motion.button>
+
+          <motion.button 
+             whileHover={{ scale: 1.02, y: -3 }}
+             whileTap={{ scale: 0.98 }}
+             onClick={() => navigate('/mood-tracker')}
+             className="bg-card/80 border border-purple-500/30 hover:bg-purple-500/10 p-4 rounded-2xl flex items-center justify-center gap-3 transition-colors shadow-lg shadow-purple-500/5 group"
+          >
+             <PenTool className="w-6 h-6 text-purple-400 group-hover:scale-110 transition-transform" />
+             <span className="font-bold tracking-wide text-purple-100">Write</span>
+          </motion.button>
+
+
+        </motion.div>
+
+        {/* Stats Row */}
+        <motion.div 
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="grid md:grid-cols-4 gap-6 mb-10"
+        >
+          <motion.div whileHover={{ y: -5 }} className="bg-card/80 border border-slate-700/50 p-6 rounded-3xl shadow-lg backdrop-blur-md">
+            <div className="text-4xl font-bold text-primary mb-2 drop-shadow-sm">{stats.avgMood}</div>
+            <p className="text-text-muted font-bold uppercase tracking-wider text-xs">Average Mood</p>
+          </motion.div>
+
+          <motion.div whileHover={{ y: -5 }} className="bg-card/80 border border-slate-700/50 p-6 rounded-3xl shadow-lg backdrop-blur-md">
+            <div className="text-4xl font-bold text-secondary mb-2 drop-shadow-sm">{stats.daysTracked}</div>
+            <p className="text-text-muted font-bold uppercase tracking-wider text-xs">Days Tracked</p>
+          </motion.div>
+
+          <motion.div whileHover={{ y: -5 }} className="md:col-span-2">
+            <RiskScoreCard assessment={assessment} loading={assessmentLoading} />
+          </motion.div>
+
+        </motion.div>
+
+        {/* Charts Row */}
+        <motion.div 
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+          className="grid lg:grid-cols-2 gap-8 mb-10"
+        >
+          <motion.div whileHover={{ scale: 1.01 }} className="bg-card/80 border border-slate-700/50 p-6 rounded-3xl shadow-lg backdrop-blur-md flex flex-col">
+            <h2 className="text-xl font-bold mb-6 flex items-center gap-3 text-white">
+              <TrendingUp className="text-primary w-6 h-6" /> Weekly Mood Trend
             </h2>
-            <div style={{ height: "260px" }}>
+            <div className="flex-grow min-h-[260px]">
               {loading ? (
                 <div className="flex justify-center items-center h-full">
-                  <div className="animate-spin h-12 w-12 border-b-2 border-purple-500 rounded-full"></div>
+                  <div className="animate-spin h-10 w-10 border-b-2 border-primary rounded-full"></div>
                 </div>
               ) : (
-                <Line data={moodTrendData} options={chartOptions} />
+                <Line data={getWeeklyTrendData()} options={chartOptions} />
               )}
             </div>
           </motion.div>
 
-          <motion.div className="bg-white/40 p-6 rounded-3xl shadow-xl">
-            <h2 className="text-2xl font-bold flex items-center gap-2 mb-4">
-              <Activity className="text-blue-500" /> Activity Breakdown
+          <motion.div whileHover={{ scale: 1.01 }} className="bg-card/80 border border-slate-700/50 p-6 rounded-3xl shadow-lg backdrop-blur-md flex flex-col">
+            <h2 className="text-xl font-bold mb-6 flex items-center gap-3 text-white">
+              <Activity className="text-secondary w-6 h-6" /> Activity Breakdown
             </h2>
-            <div style={{ height: "260px" }}>
+            <div className="flex-grow min-h-[260px]">
               {loading ? (
                 <div className="flex justify-center items-center h-full">
-                  <div className="animate-spin h-12 w-12 border-b-2 border-blue-500 rounded-full"></div>
+                  <div className="animate-spin h-10 w-10 border-b-2 border-secondary rounded-full"></div>
                 </div>
               ) : (
                 <Bar data={activityData} options={chartOptions} />
               )}
             </div>
           </motion.div>
-
-        </div>
-
-        {/* AFFIRMATION */}
-        <motion.div className="bg-gradient-to-r from-purple-500 via-blue-500 to-teal-500 text-white p-8 rounded-3xl text-center shadow-2xl mb-12">
-          <Sparkles className="w-12 h-12 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">Today's Affirmation</h2>
-          <p className="text-xl italic font-medium">
-            "{stats.quote}"
-          </p>
         </motion.div>
-
-        {/* SETTINGS MODAL */}
-        {showSettings && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-50">
-            <div className="bg-white/40 p-8 rounded-3xl shadow-2xl max-w-md w-full relative">
-
-              <button className="absolute top-4 right-4 text-2xl" onClick={() => setShowSettings(false)}>
-                ×
-              </button>
-
-              <div className="text-center mb-6">
-                {user?.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    className="w-24 h-24 rounded-full mx-auto shadow-lg border-4 border-purple-300"
-                    alt=""
-                  />
-                ) : (
-                  <div className="w-24 h-24 rounded-full mx-auto bg-purple-400 flex items-center justify-center text-3xl text-white">
-                    {user?.name ? user.name[0] : "U"}
-                  </div>
-                )}
-
-                <h2 className="text-xl font-bold mt-3">{user?.name}</h2>
-                <p className="text-sm text-gray-700">{user?.email}</p>
-              </div>
-
-              <button
-                onClick={() => {
-                  setShowSettings(false);
-                  setShowReportModal(true);
-                }}
-                className="w-full mb-3 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-blue-500 text-white font-semibold"
-              >
-                Report a Problem
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowSettings(false);
-                  setShowContactModal(true);
-                }}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-green-400 to-blue-400 text-white font-semibold"
-              >
-                Contact Us
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* REPORT MODAL */}
-        {showReportModal && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-50">
-            <div className="bg-white/40 p-8 rounded-3xl max-w-lg w-full relative">
-
-              <button
-                className="absolute top-4 right-4 text-2xl"
-                onClick={() => setShowReportModal(false)}
-              >
-                ×
-              </button>
-
-              <h2 className="text-2xl font-bold text-gray-800 text-center mb-6">
-                Report a Problem
-              </h2>
-
-              <form className="space-y-4" onSubmit={handleReportSubmit}>
-                <input
-                  type="text"
-                  placeholder="Your Name"
-                  value={reportName}
-                  onChange={(e) => setReportName(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border"
-                />
-
-                <input
-                  type="email"
-                  placeholder="Your Email"
-                  value={reportEmail}
-                  onChange={(e) => setReportEmail(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border"
-                />
-
-                <select
-                  value={reportType}
-                  onChange={(e) => setReportType(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border"
-                >
-                  <option value="">Select Issue Type</option>
-                  <option value="bug">Bug / Error</option>
-                  <option value="chatbot">Incorrect Chatbot Response</option>
-                  <option value="other">Other</option>
-                </select>
-
-                <textarea
-                  placeholder="Describe the issue..."
-                  value={reportMsg}
-                  onChange={(e) => setReportMsg(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border h-32"
-                />
-
-                {reportError && (
-                  <p className="text-red-600">{reportError}</p>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-500 to-blue-500 text-white font-bold"
-                >
-                  Submit Report
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* CONTACT MODAL */}
-        {showContactModal && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-50">
-            <div className="bg-white/40 p-8 rounded-3xl max-w-lg w-full relative">
-
-              <button
-                className="absolute top-4 right-4 text-2xl"
-                onClick={() => setShowContactModal(false)}
-              >
-                ×
-              </button>
-
-              <h2 className="text-2xl font-bold text-center">Contact Us</h2>
-
-              <form className="space-y-4 mt-4" onSubmit={handleContactSubmit}>
-                <input
-                  type="text"
-                  placeholder="Your Name"
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border"
-                />
-
-                <input
-                  type="email"
-                  placeholder="Your Email"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border"
-                />
-
-                <textarea
-                  placeholder="Your Message..."
-                  value={contactMsg}
-                  onChange={(e) => setContactMsg(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-white border h-32"
-                />
-
-                {contactError && (
-                  <p className="text-red-600">{contactError}</p>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-green-400 to-blue-400 text-white font-bold"
-                >
-                  Send Message
-                </button>
-              </form>
-
-            </div>
-          </div>
-        )}
-
-        {/* SUCCESS POPUP */}
-        {showSuccess && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center z-[999]">
-            <div className="bg-white/60 p-6 rounded-3xl max-w-sm w-full text-center border shadow-xl">
-              <h2 className="text-xl font-bold mb-3">🎉 Success!</h2>
-              <p className="text-gray-800 mb-4">{successMessage}</p>
-              <button
-                onClick={() => setShowSuccess(false)}
-                className="px-6 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-blue-500 text-white"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        )}
 
       </motion.div>
     </div>

@@ -72,13 +72,24 @@ export const login = async (req, res) => {
 
   try {
     const user = await userModel.findOne({ email });
-    if (!user) return res.json({ success: false, message: 'Invalid Email' });
+    if (!user) return res.json({ success: false, message: 'No account found with this email. Please register first.' });
+
+    // ── Detect Google-only accounts ──────────────────────────────────────────
+    // If user signed up via Google, they have a firebaseId but no usable password.
+    // bcrypt.compare on null/undefined throws — catch this case explicitly.
+    if (!user.password) {
+      return res.json({
+        success: false,
+        message: 'This account was created with Google Sign-In. Please use the "Sign in with Google" button.',
+        useGoogle: true,
+      });
+    }
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.json({ success: false, message: 'Invalid Password' });
+    if (!isMatch) return res.json({ success: false, message: 'Incorrect password. Please try again or use "Forgot Password".' });
 
     setAuthCookie(res, user._id);
-    return res.json({ success: true });
+    return res.json({ success: true, user: { name: user.name, email: user.email } });
   } catch (error) {
     return res.json({ success: false, message: error.message });
   }
@@ -192,7 +203,8 @@ export const verifyEmail = async (req, res) => {
 // ✅ CHECK AUTH STATUS
 export const isAuthenticated = async (req, res) => {
   try {
-    return res.json({ success: true, isAuthenticated: true });
+    const user = await userModel.findById(req.userId);
+    return res.json({ success: true, isAuthenticated: true, user: { name: user.name, email: user.email } });
   } catch (error) {
     return res.json({ success: false, message: error.message, isAuthenticated: false });
   }

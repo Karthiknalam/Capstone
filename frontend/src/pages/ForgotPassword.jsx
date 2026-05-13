@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Mail, KeyRound, Lock } from "lucide-react";
+import { Mail, KeyRound, Lock, ArrowLeft } from "lucide-react";
 import { sendResetOtp, resetPassword } from "../api";
 
 export default function ForgotPassword() {
@@ -43,31 +43,47 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#FDF7FF] via-[#EAF8FF] to-[#FFEFFD] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-slate-900 to-slate-800 p-4 relative overflow-hidden">
+      
+      {/* FLOATING ORBS */}
+      <div className="absolute inset-0 pointer-events-none opacity-40">
+        <div className="animate-pulse-glow absolute top-10 left-10 w-32 h-32 bg-primary/20 rounded-full blur-[60px]" />
+        <div className="animate-pulse-glow absolute bottom-10 right-10 w-48 h-48 bg-secondary/20 rounded-full blur-[80px]" />
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white/40 backdrop-blur-xl shadow-xl p-10 rounded-3xl w-full max-w-lg border border-white/20"
+        className="bg-card/80 backdrop-blur-xl shadow-2xl p-10 rounded-3xl w-full max-w-md border border-slate-700/50 relative z-10"
       >
-        <h1 className="text-3xl font-bold text-center bg-gradient-to-r from-blue-500 to-teal-400 bg-clip-text text-transparent">
-          Forgot Password
-        </h1>
+        <button 
+          onClick={() => window.location.href = '/login'}
+          className="absolute top-6 left-6 text-text-muted hover:text-white transition-colors"
+        >
+          <ArrowLeft size={20} />
+        </button>
 
-        <p className="text-center text-gray-600 mt-1">
-          We’ll send you an OTP to reset your password
-        </p>
+        <div className="mt-4">
+          <h1 className="text-3xl font-bold text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            Forgot Password
+          </h1>
+
+          <p className="text-center text-text-muted mt-2 text-sm">
+            We'll send you an OTP to reset your password
+          </p>
+        </div>
 
         <form
           onSubmit={otpSent ? handleResetPassword : handleSendOtp}
-          className="mt-6 space-y-4"
+          className="mt-8 space-y-4"
         >
           <div>
-            <label className="text-gray-700 font-medium">Email</label>
-            <div className="flex items-center bg-white/50 border border-gray-200 rounded-xl px-3 py-3 mt-1">
-              <Mail className="text-gray-400 mr-2" size={18} />
+            <label className="text-sm font-medium text-text-muted mb-1 block">Email</label>
+            <div className="flex items-center bg-background/50 border border-slate-700/50 rounded-xl px-3 py-3 focus-within:ring-2 focus-within:ring-primary transition-all mt-1">
+              <Mail className="text-slate-400 mr-2" size={18} />
               <input
                 type="email"
-                className="bg-transparent outline-none w-full"
+                className="bg-transparent outline-none w-full text-white placeholder-slate-500"
                 placeholder="Enter your email"
                 required
                 disabled={otpSent}
@@ -78,15 +94,19 @@ export default function ForgotPassword() {
           </div>
 
           {otpSent && (
-            <>
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              className="space-y-4"
+            >
               <div>
-                <label className="text-gray-700 font-medium">OTP</label>
-                <div className="flex items-center bg-white/50 border border-gray-200 rounded-xl px-3 py-3 mt-1">
-                  <KeyRound className="text-gray-400 mr-2" size={18} />
+                <label className="text-sm font-medium text-text-muted mb-1 block">OTP</label>
+                <div className="flex items-center bg-background/50 border border-slate-700/50 rounded-xl px-3 py-3 focus-within:ring-2 focus-within:ring-primary transition-all mt-1">
+                  <KeyRound className="text-slate-400 mr-2" size={18} />
                   <input
                     type="text"
                     placeholder="Enter OTP"
-                    className="bg-transparent outline-none w-full"
+                    className="bg-transparent outline-none w-full text-white placeholder-slate-500"
                     required
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
@@ -95,30 +115,32 @@ export default function ForgotPassword() {
               </div>
 
               <div>
-                <label className="text-gray-700 font-medium">New Password</label>
-                <div className="flex items-center bg-white/50 border border-gray-200 rounded-xl px-3 py-3 mt-1">
-                  <Lock className="text-gray-400 mr-2" size={18} />
+                <label className="text-sm font-medium text-text-muted mb-1 block">New Password</label>
+                <div className="flex items-center bg-background/50 border border-slate-700/50 rounded-xl px-3 py-3 focus-within:ring-2 focus-within:ring-primary transition-all mt-1">
+                  <Lock className="text-slate-400 mr-2" size={18} />
                   <input
                     type="password"
                     placeholder="Enter new password"
-                    className="bg-transparent outline-none w-full"
+                    className="bg-transparent outline-none w-full text-white placeholder-slate-500"
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
                 </div>
               </div>
-            </>
+            </motion.div>
           )}
 
-          <button
-            className="w-full mt-4 px-4 py-3 bg-gradient-to-r from-blue-500 to-teal-400 text-white rounded-xl font-medium shadow-md hover:shadow-lg transition"
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="w-full mt-6 px-4 py-3 bg-gradient-to-r from-primary to-secondary text-white rounded-xl font-bold shadow-[0_0_15px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(34,197,94,0.4)] transition-all"
           >
             {otpSent ? "Reset Password" : "Send OTP"}
-          </button>
+          </motion.button>
 
           {message && (
-            <p className="text-red-500 text-center mt-2">{message}</p>
+            <p className="text-red-500 text-center text-sm mt-4 font-medium">{message}</p>
           )}
         </form>
       </motion.div>

@@ -8,7 +8,8 @@ import {
   Activity,
   BookOpen,
   LayoutDashboard,
-  LogOut
+  LogOut,
+  ClipboardList
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -31,10 +32,11 @@ export default function Navbar() {
   if (!isAuthenticated) return null;
 
   const navItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/chatbot', label: 'Chat', icon: MessageCircle },
-    { path: '/mood-tracker', label: 'Mood', icon: Activity },
-    { path: '/resources', label: 'Resources', icon: BookOpen }
+    { path: '/dashboard',  label: 'Dashboard',  icon: LayoutDashboard },
+    { path: '/chat',       label: 'Chat',        icon: MessageCircle },
+    { path: '/mood-tracker', label: 'Mood',      icon: Activity },
+    { path: '/assessment', label: 'Assessment',  icon: ClipboardList },
+    { path: '/resources',  label: 'Resources',   icon: BookOpen },
   ];
 
   // Handle logout
@@ -44,12 +46,12 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-40">
+    <nav className="bg-background/80 border-b border-card backdrop-blur-md shadow-lg sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex justify-between items-center h-16">
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <Brain className="w-8 h-8 text-purple-600" />
-            <span className="text-xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
+          <Link to="/dashboard" className="flex items-center gap-2 group">
+            <Brain className="w-8 h-8 text-primary group-hover:scale-110 transition-transform" />
+            <span className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
               MindEase
             </span>
           </Link>
@@ -65,8 +67,8 @@ export default function Navbar() {
                     whileTap={{ scale: 0.95 }}
                     className={`px-4 py-2 rounded-2xl font-medium transition-all flex items-center gap-2 ${
                       isActive
-                        ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white shadow-lg'
-                        : 'text-gray-600 hover:bg-gray-100'
+                        ? 'bg-primary text-white shadow-[0_0_15px_rgba(99,102,241,0.5)]'
+                        : 'text-text-muted hover:text-white hover:bg-card'
                     }`}
                   >
                     <item.icon className="w-4 h-4" />
@@ -81,7 +83,7 @@ export default function Navbar() {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={handleLogout}
-              className="px-4 py-2 rounded-2xl font-medium text-red-600 hover:bg-red-50 transition-all flex items-center gap-2"
+              className="px-4 py-2 rounded-2xl font-medium text-red-500 hover:bg-red-500/10 hover:text-red-400 transition-all flex items-center gap-2"
             >
               <LogOut className="w-4 h-4" />
               Logout
@@ -91,7 +93,7 @@ export default function Navbar() {
           {/* Mobile Menu Button */}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
+            className="md:hidden p-2 rounded-lg text-text hover:bg-card transition-colors"
             aria-label="Toggle menu"
           >
             {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -117,8 +119,8 @@ export default function Navbar() {
                   <div
                     className={`px-4 py-3 rounded-2xl font-medium transition-all flex items-center gap-2 mb-2 ${
                       isActive
-                        ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white shadow-lg'
-                        : 'text-gray-600 hover:bg-gray-100'
+                        ? 'bg-primary text-white shadow-lg'
+                        : 'text-text-muted hover:bg-card hover:text-white'
                     }`}
                   >
                     <item.icon className="w-5 h-5" />
@@ -134,7 +136,7 @@ export default function Navbar() {
                 setIsOpen(false);
                 handleLogout();
               }}
-              className="w-full px-4 py-3 rounded-2xl font-medium text-red-600 hover:bg-red-50 transition-all flex items-center gap-2"
+              className="w-full px-4 py-3 rounded-2xl font-medium text-red-500 hover:bg-red-500/10 transition-all flex items-center gap-2"
             >
               <LogOut className="w-5 h-5" />
               Logout
